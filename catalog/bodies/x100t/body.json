@@ -1140,7 +1140,7 @@
               "irq0",
               "irq1"
             ],
-            "name": "serial_audio_duplex",
+            "name": "serial_audio_transmitter",
             "windows": [
               {
                 "base": 4293926976,
@@ -1156,8 +1156,16 @@
               }
             ],
             "model": {
-              "kind": "serial-audio-duplex",
-              "routes": "imaging_routes"
+              "kind": "serial-audio-transmitter",
+              "routes": "imaging_routes",
+              "sinks": [
+                {
+                  "connected": true
+                },
+                {
+                  "connected": true
+                }
+              ]
             }
           },
           {
@@ -2962,25 +2970,12 @@
           "rca": 4660,
           "ram_bytes": 536870912
         },
-        "serial_audio_duplex": {
-          "kind": "serial-audio-duplex",
-          "receive": {
-            "ram_bytes": 536870912,
-            "max_transfer_bytes": 1048576,
-            "ticks_per_second": 12000000,
-            "sample_rate": 48000,
-            "sample": 0
-          },
-          "transmit": {
-            "ram_bytes": 536870912,
-            "max_transfer_bytes": 1048576,
-            "ticks_per_byte": 64,
-            "minimum_ticks": 1000
-          },
-          "sinks": [
-            true,
-            true
-          ]
+        "serial_audio_transmitter": {
+          "kind": "serial-audio-transmitter",
+          "ram_bytes": 536870912,
+          "max_transfer_bytes": 1048576,
+          "ticks_per_byte": 64,
+          "minimum_ticks": 1000
         },
         "serial_gpio": {
           "kind": "gpio",
