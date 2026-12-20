@@ -80,6 +80,34 @@ fn routes(node: &Value, kinds: &[&str]) -> Vec<SerialRoute> {
         .collect()
 }
 
+/// Device kinds whose nodes carry physical-control inputs: GPIO and ADC
+/// owners, rotary encoders, I2C and serial controllers, and the X-mount lens
+/// connector that owns an aperture ring.
+const INPUT_KINDS: &[&str] = &[
+    "gpio",
+    "adc",
+    "encoder",
+    "i2c",
+    "spi-controller",
+    "x-mount-lens",
+];
+
+/// The part of a session definition a host needs to compile its controls:
+/// every input-bearing device node and the execution mappings.
+pub fn input_graph(definition: &Value) -> Result<Value, String> {
+    let nodes: Vec<&Value> = definition["devices"]["nodes"]
+        .as_array()
+        .ok_or("runtime has no device definition")?
+        .iter()
+        .filter(|node| INPUT_KINDS.contains(&kind(node)))
+        .collect();
+    let execution = &definition["execution"];
+    Ok(serde_json::json!({
+        "execution": {"ram": execution["ram"], "mappings": execution["mappings"]},
+        "devices": {"nodes": nodes},
+    }))
+}
+
 /// Readable serial status routes of every serial controller with endpoints of `kinds`.
 pub fn serial_routes<'a>(nodes: &[&'a Value], kinds: &[&str]) -> Vec<(&'a Value, SerialRoute)> {
     nodes

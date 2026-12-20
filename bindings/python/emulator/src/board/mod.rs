@@ -1117,24 +1117,9 @@ impl Board {
         Ok(self.session()?.controls.is_some())
     }
     fn input_graph(&self) -> PyResult<String> {
-        let definition = &self.session()?.definition;
-        let nodes = definition["devices"]["nodes"]
-            .as_array()
-            .ok_or_else(|| error("runtime has no device definition".into()))?
-            .iter()
-            .filter(|n| {
-                matches!(
-                    n["model"]["kind"].as_str(),
-                    Some("gpio" | "adc" | "encoder" | "i2c" | "spi-controller")
-                )
-            })
-            .cloned()
-            .collect::<Vec<_>>();
-        serde_json::to_string(
-            &serde_json::json!({"execution":{"ram":definition["execution"]["ram"],
-            "mappings":definition["execution"]["mappings"]},"devices":{"nodes":nodes}}),
-        )
-        .map_err(|e| error(e.to_string()))
+        let graph =
+            fujimod_emulator_controls::input_graph(&self.session()?.definition).map_err(error)?;
+        serde_json::to_string(&graph).map_err(|e| error(e.to_string()))
     }
     fn set_position(&mut self, id: &str, position: &str) -> PyResult<()> {
         self.session_mut()?

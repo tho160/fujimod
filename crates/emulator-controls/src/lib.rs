@@ -32,7 +32,7 @@ use fujimod_emulator_session::{
 };
 use serde_json::Value;
 
-pub use graph::Nodes;
+pub use graph::{Nodes, input_graph};
 pub use keys::{Keys, check_key, set_gpio, set_key};
 
 /// Bytes of the firmware's loaded configuration block, by offset.

@@ -129,3 +129,92 @@ fn xe2s_boot_panel_turns_the_mounted_lens_aperture_ring() {
     );
     std::fs::remove_dir_all(directory).unwrap();
 }
+
+/// Compile a body's controls from the input graph a host reads from its session.
+fn input_graph_controls(
+    firmware: &str,
+    definition: &serde_json::Value,
+) -> fujimod_emulator_controls::Controls {
+    let selection = fujimod_catalog::reference::ReferenceCatalog::bundled()
+        .unwrap()
+        .resolve_firmware(firmware)
+        .unwrap();
+    let located = fujimod_catalog_wiring::locate(&selection).unwrap();
+    let graph = fujimod_emulator_controls::input_graph(definition).unwrap();
+    fujimod_emulator_controls::compile_provisional(&located, &graph, 12_000_000).unwrap()
+}
+
+#[test]
+fn xe2s_input_graph_carries_the_lens_node_its_aperture_ring_names() {
+    let definition = fujimod_emulator_boot::prepare("xe2s-111", &[])
+        .unwrap()
+        .to_json();
+    let controls = input_graph_controls("xe2s-111", &definition);
+    assert!(
+        controls
+            .problems
+            .iter()
+            .all(|problem| problem.control != "aperture_ring")
+    );
+    let ring = controls
+        .wiring
+        .controls
+        .iter()
+        .find(|control| control.id == "aperture_ring")
+        .expect("X-E2S aperture ring control");
+    assert_eq!(ring.unavailable, None);
+    let graph = fujimod_emulator_controls::input_graph(&definition).unwrap();
+    let names: Vec<&str> = graph["devices"]["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|node| node["name"].as_str())
+        .collect();
+    let mut ring_nodes = controls
+        .wiring
+        .circuits
+        .iter()
+        .flat_map(|circuit| &circuit.cases)
+        .flat_map(|case| &case.signals)
+        .filter_map(|signal| match signal {
+            fujimod_emulator_devices::parts::switch_panel::Signal::LensApertureRing {
+                node,
+                ..
+            } => Some(node.as_str()),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    ring_nodes.dedup();
+    assert_eq!(ring_nodes, ["lens"]);
+    assert!(names.contains(&"lens"));
+}
+
+#[test]
+fn input_graph_of_a_body_without_a_lens_mount_keeps_only_its_input_controllers() {
+    let definition = fujimod_emulator_boot::prepare("x100t-111", &[])
+        .unwrap()
+        .to_json();
+    let graph = fujimod_emulator_controls::input_graph(&definition).unwrap();
+    let expected: Vec<&serde_json::Value> = definition["devices"]["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|node| {
+            ["gpio", "adc", "encoder", "i2c", "spi-controller"]
+                .contains(&node["model"]["kind"].as_str().unwrap_or_default())
+        })
+        .collect();
+    assert_eq!(
+        graph["devices"]["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .collect::<Vec<_>>(),
+        expected
+    );
+    assert_eq!(graph["execution"]["ram"], definition["execution"]["ram"]);
+    assert_eq!(
+        graph["execution"]["mappings"],
+        definition["execution"]["mappings"]
+    );
+}
